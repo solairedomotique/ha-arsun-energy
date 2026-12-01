@@ -1,3 +1,7 @@
+## 2.6.2
+- Mise à jour de la présentation Marketplace : ajout de l’adresse de support et suppression du paragraphe technique sur le chargement des logos.
+- Aucun changement fonctionnel dans l’intégration.
+
 ## 2.6.1
 - Séparation stricte des calculs batterie et cumulus : le capteur batterie n’intervient plus dans la répartition énergétique des chauffe-eau.
 - Restauration des quatre compteurs cumulus historiques : sortie 1 solaire/réseau et sortie 2 solaire/réseau, sans compteurs de répartition batterie.
