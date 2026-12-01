@@ -1,3 +1,9 @@
+## 2.6.1
+- Séparation stricte des calculs batterie et cumulus : le capteur batterie n’intervient plus dans la répartition énergétique des chauffe-eau.
+- Restauration des quatre compteurs cumulus historiques : sortie 1 solaire/réseau et sortie 2 solaire/réseau, sans compteurs de répartition batterie.
+- Deux compteurs batterie indépendants calculés uniquement depuis le capteur batterie : « Batterie : Cumul Recharge » (puissance négative) et « Batterie : Cumul Injection Réseau » (puissance positive).
+- Mise à jour de la documentation et harmonisation de la version 2.6.1.
+
 ## 2.6.0
 - Correction du double enregistrement du suivi de puissance dans les compteurs énergétiques EDF : chaque changement de la source réseau est désormais intégré une seule fois.
 - Ajout des compteurs persistants d'énergie batterie rechargée et déchargée (kWh) ; négatif = recharge, positif = décharge.
