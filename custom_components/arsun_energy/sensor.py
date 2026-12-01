@@ -167,8 +167,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
     device = DeviceInfo(
         identifiers={(DOMAIN, entry.entry_id)},
         name="ARSUN Energy",
-        manufacturer="ARSUN × SOSUNELEC",
-        model="Partenariat avec Solaire Domotique — site et chaîne YouTube",
+        manufacturer="ARSUN Concept × SOSUNELEC",
+        model=(
+            "ARSUN Concept : concepteur des routeurs ARSUN et de solutions de gestion de l'énergie. "
+            "SOSUNELEC : fabricant vendeur du routeur ARSUN 4 voies WiFi et partenaire du projet ARSUN Energy. "
+            "Solaire Domotique : développement de l'intégration et partage communautaire."
+        ),
         configuration_url="https://solaire-domotique.fr/ha/github/arsun/",
         sw_version="2.6.0",
     )

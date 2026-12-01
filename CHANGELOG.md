@@ -5,7 +5,7 @@
 - Ajout de deux compteurs cumulus batterie (sortie 1 et sortie 2) et de nouveaux compteurs solaire direct. Les anciens compteurs solaires sont conservés sous le nom « hors réseau (solaire + batterie) » pour préserver leur historique non différencié.
 - Les capteurs de puissance batterie déclenchent également le recalcul des répartitions cumulus.
 - Conservation des identifiants de stockage existants des quatre compteurs cumulus afin de préserver leur historique.
-- Mise à jour des descriptions des partenaires ARSUN et SOSUNELEC.
+- Mise à jour des descriptions des partenaires ARSUN Concept et SOSUNELEC dans le README et les informations de l’appareil Home Assistant ; Solaire Domotique est également identifié comme développeur de l’intégration.
 
 ## 2.5.0
 - Mise à jour du numéro de version de l’intégration dans `manifest.json`.
