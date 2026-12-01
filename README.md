@@ -1,12 +1,12 @@
 # ARSUN Energy
 
+Pour tout support, merci d'envoyer un e-mail à : **[solairedomotique@gmail.com](mailto:solairedomotique@gmail.com)**.
+
 Intégration personnalisée **Home Assistant** pour le routeur ARSUN.
 
 ## 🤝 Les partenaires du projet
 
 ARSUN Energy est développé dans le cadre d'un partenariat réunissant **Solaire Domotique**, le concepteur du routeur **ARSUN** et la société **SOSUNELEC**.
-
-Les logos ci-dessous sont chargés directement depuis le site Solaire Domotique. Ils sont affichés dans des emplacements à hauteur limitée : si un logo est remplacé sur le FTP en conservant la même URL, le README utilisera automatiquement la nouvelle image sans modification du dépôt.
 
 <table>
   <tr>
