@@ -123,7 +123,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             "Solaire Domotique : développement de l'intégration et partage communautaire."
         ),
         configuration_url="https://solaire-domotique.fr/ha/github/arsun/",
-        sw_version="2.6.1",
+        sw_version="2.6.2",
     )
     async_add_entities([
         ArsunOriginalPowerSensor(hass, entry, source, device),
