@@ -1,3 +1,12 @@
+## 2.6.0
+- Correction du double enregistrement du suivi de puissance dans les compteurs énergétiques EDF : chaque changement de la source réseau est désormais intégré une seule fois.
+- Ajout des compteurs persistants d'énergie batterie rechargée et déchargée (kWh) ; négatif = recharge, positif = décharge.
+- Répartition estimative de la puissance batterie déchargée entre les cumulus, plafonnée à leur puissance restante après attribution réseau.
+- Ajout de deux compteurs cumulus batterie (sortie 1 et sortie 2) et de nouveaux compteurs solaire direct. Les anciens compteurs solaires sont conservés sous le nom « hors réseau (solaire + batterie) » pour préserver leur historique non différencié.
+- Les capteurs de puissance batterie déclenchent également le recalcul des répartitions cumulus.
+- Conservation des identifiants de stockage existants des quatre compteurs cumulus afin de préserver leur historique.
+- Mise à jour des descriptions des partenaires ARSUN et SOSUNELEC.
+
 ## 2.5.0
 - Mise à jour du numéro de version de l’intégration dans `manifest.json`.
 - Harmonisation de la version logicielle affichée dans Home Assistant (`sw_version`) sur `2.5.0`.

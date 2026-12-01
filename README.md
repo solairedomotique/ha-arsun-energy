@@ -17,7 +17,7 @@ Les logos ci-dessous sont chargés directement depuis le site Solaire Domotique.
       <br />
       <strong>ARSUN</strong>
       <br />
-      <sub>Concepteur du routeur</sub>
+      <sub>Concepteur des routeurs ARSUN et de solutions de gestion de l'énergie</sub>
     </td>
     <td align="center" valign="middle">
       <a href="https://sosunelec.com/">
@@ -26,7 +26,9 @@ Les logos ci-dessous sont chargés directement depuis le site Solaire Domotique.
       <br />
       <strong>SOSUNELEC</strong>
       <br />
-      <sub>Partenaire du projet</sub>
+      <sub>Fabricant vendeur du routeur ARSUN 4 voies WiFi</sub>
+      <br />
+      <sub>Partenaire du projet ARSUN Energy</sub>
     </td>
     <td align="center" valign="middle">
       <a href="https://solaire-domotique.fr/">
@@ -47,17 +49,18 @@ Ce partenariat associe la conception du routeur ARSUN, l'expertise de SOSUNELEC 
 
 - Dépôt : https://github.com/solairedomotique/ha-arsun-energy
 - Installation : Home Assistant Marketplace (HACS)
-- Version : **2.5.0**
+- Version : **2.6.0**
 
 ## Fonctionnalités
 
 - Suivi de la puissance réseau ARSUN avec conservation du signe d'origine.
 - Séparation de la puissance importée depuis EDF et de la puissance injectée vers EDF.
 - Mesure instantanée des sorties cumulus 1 et 2.
-- Affichage de la puissance instantanée de la batterie ARSUN (lecture seule, sans traitement énergétique), avec source configurable.
+- Affichage de la puissance instantanée de la batterie ARSUN, avec source configurable.
+- Deux compteurs énergétiques batterie : énergie rechargée et énergie déchargée (kWh).
 - États de fonctionnement lisibles des canaux ARSUN.
 - Détection des modes forcés `H` et `P`.
-- Estimation de la part solaire et de la part réseau des cumulus.
+- Estimation des parts solaire directe, batterie et réseau des cumulus.
 - Compteurs d'énergie cumulatifs restaurés après redémarrage et compatibles avec le tableau de bord Énergie de Home Assistant.
 - Détection automatique améliorée : analyse des noms, friendly_name, unités et device_class, avec propositions modifiables et configuration manuelle.
 - Sortie 2 et LED 2 facultatives.
@@ -86,7 +89,7 @@ Les sources configurables sont :
 | État LED canal 1 | Oui | `H`, `P`, `---`, `ON`, `-` ou `OFF` |
 | Puissance sortie 2 | Non | W ou kW |
 | État LED canal 2 | Non | États LED affichés sans interpréter les valeurs inconnues |
-| Puissance batterie | Non | W ou kW |
+| Puissance batterie | Non | W ou kW, négatif = recharge, positif = décharge |
 
 Les noms et préfixes des entités peuvent varier d'une installation à l'autre. C'est pour cela que la version 0.4.0 permet de choisir les entités sources au lieu de dépendre d'un préfixe fixe.
 
@@ -105,7 +108,7 @@ Le capteur « Puissance jauge » conserve également ce signe : positif = inject
 |---|---|---|
 | `H` | Forcé H1H2 | Répartition estimative entre solaire et EDF |
 | `P` | Programme Horaire | Même calcul que H |
-| `ON` | Surplus alimentant le chauffe-eau | 100 % solaire |
+| `ON` | Surplus alimentant le chauffe-eau | Part restante après estimation de la batterie = solaire direct |
 | `-` | Arrêt du chauffe-eau | 0 W comptabilisé |
 | `---` | Arrêt / attente de surplus | Même traitement que `-` : 0 W |
 | `OFF` | Sortie non alimentée | 0 W comptabilisé |
@@ -120,7 +123,7 @@ Lorsque les deux canaux sont en fonctionnement forcé (`H` ou `P`), la puissance
 2. La part EDF attribuée aux cumulus est plafonnée à la puissance totale mesurée des sorties en `H` ou `P`.
 3. Cette part EDF est répartie proportionnellement à la puissance mesurée de chaque sortie forcée.
 4. Pour chaque sortie forcée, la différence entre sa puissance mesurée et sa part EDF est comptabilisée comme solaire.
-5. Les sorties en `ON` restent 100 % solaires ; les sorties en `-`, `---` ou `OFF` sont comptabilisées à 0 W.
+5. La puissance batterie déchargée est ensuite attribuée proportionnellement à la puissance restante des sorties actives, y compris celles en `ON`. Le solde est estimé comme solaire direct. Les sorties en `-`, `---` ou `OFF` sont comptabilisées à 0 W.
 
 Exemple avec deux sorties forcées :
 - Sortie 1 : 1 000 W
@@ -129,31 +132,34 @@ Exemple avec deux sorties forcées :
 - Import EDF : 600 W
 
 Répartition :
-- Sortie 1 : 400 W réseau et 600 W solaire.
-- Sortie 2 : 200 W réseau et 300 W solaire.
+- Sortie 1 : 400 W réseau et 600 W restant à répartir.
+- Sortie 2 : 200 W réseau et 300 W restant à répartir.
 
-Les quatre compteurs correspondants sont incrémentés en kWh : sortie 1 solaire, sortie 1 réseau, sortie 2 solaire et sortie 2 réseau. Si l'import EDF dépasse la puissance totale des sorties forcées, toute leur puissance est attribuée au réseau et leur part solaire est nulle.
+Si la batterie décharge à 400 W, ces 400 W sont répartis proportionnellement entre les puissances restantes : environ 267 W sur la sortie 1 et 133 W sur la sortie 2. Le solde (environ 333 W et 167 W) est estimé comme solaire direct.
+
+Les nouveaux compteurs cumulus sont incrémentés en kWh pour chaque origine : solaire direct, batterie et réseau. Les anciens compteurs « solaire » sont conservés sous le nom « hors réseau (solaire + batterie) » afin de préserver leur historique antérieur, qui ne permettait pas de distinguer ces deux origines. Les nouveaux compteurs « solaire direct » démarrent donc à zéro lors de cette évolution. Si l'import EDF dépasse la puissance totale des sorties forcées, toute leur puissance est attribuée au réseau et aucune part batterie/solaire ne subsiste.
 
 ### Limite de précision
 
-Le capteur injection/soutirage mesure le bilan réseau global de l'installation, et non l'alimentation dédiée des cumulus. En mode forcé, la répartition proportionnelle constitue donc une **estimation** : les autres consommations de la maison peuvent influencer le résultat. Une mesure dédiée à chaque cumulus serait nécessaire pour obtenir une attribution exacte.
+Le capteur injection/soutirage mesure le bilan réseau global de l'installation, et le capteur batterie mesure la puissance globale de la batterie, pas l'alimentation dédiée des cumulus. La part batterie attribuée aux cumulus est donc une **estimation** : elle suppose que la décharge batterie peut alimenter les cumulus, et les autres consommations de la maison peuvent influencer le résultat. Une mesure dédiée à chaque circuit permettrait une attribution exacte.
 
 ## Capteurs créés
 
 L'intégration expose notamment :
 
 - Puissance réseau d'origine (W).
-- Puissance batterie (W), affichage simple du capteur `sensor.arsun_routeur_batterie`.
+- Puissance batterie instantanée (W) ; négatif = recharge, positif = décharge.
+- Énergie batterie rechargée et énergie batterie déchargée (kWh).
 - Puissance consommée EDF et puissance redonnée à EDF (W).
 - Puissance jauge bidirectionnelle (W).
 - Puissance cumulus sortie 1 et sortie 2 (W).
 - Mode canal 1 et mode canal 2.
 - Marche forcée canal 1 et canal 2.
 - Énergie consommée EDF et énergie redonnée à EDF (kWh).
-- Cumulus sortie 1 solaire / réseau (kWh).
-- Cumulus sortie 2 solaire / réseau (kWh).
+- Cumulus sortie 1 hors réseau (historique solaire + batterie), solaire direct, batterie et réseau (kWh).
+- Cumulus sortie 2 hors réseau (historique solaire + batterie), solaire direct, batterie et réseau (kWh).
 
-Les compteurs d'énergie utilisent `device_class: energy`, `state_class: total_increasing` et l'unité `kWh`. Ils restaurent leur valeur après redémarrage.
+Les compteurs d'énergie utilisent `device_class: energy`, `state_class: total_increasing` et l'unité `kWh`. Ils restaurent leur valeur après redémarrage. Les compteurs EDF intègrent désormais chaque changement de la source une seule fois.
 
 ## Mise à jour
 

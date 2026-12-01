@@ -46,6 +46,10 @@ def _persistent_store(hass, entry_id, metric, source_entities):
 
 
 def _dependencies(hass, entry_id):
+    """Return the original heater dependencies used for persistent IDs.
+
+    Keep this list unchanged so the existing heater energy history is retained.
+    """
     return [value for value in (
         _source(hass, entry_id, CONF_POWER_SENSOR),
         _source(hass, entry_id, CONF_OUTPUT_1),
@@ -53,6 +57,14 @@ def _dependencies(hass, entry_id):
         _source(hass, entry_id, CONF_LED_1),
         _source(hass, entry_id, CONF_LED_2),
     ) if value]
+
+
+def _heater_tracking_dependencies(hass, entry_id):
+    """Sources that can change the heater energy split, including battery power."""
+    return list(dict.fromkeys([
+        *_dependencies(hass, entry_id),
+        _source(hass, entry_id, CONF_BATTERY_SENSOR),
+    ]))
 
 
 def _number(hass, entity_id):
@@ -70,13 +82,13 @@ def _number(hass, entity_id):
 
 
 def _split_heater_power(hass, entry_id):
-    """Estimate solar/grid power for ARSUN heater outputs.
+    """Estimate each heater's grid, battery and direct-solar power.
 
-    H/P: forced mode. Allocate the measured global EDF import across forced
-    outputs in proportion to their measured power; any remaining heater power
-    is attributed to solar.
-    ON: surplus solar is feeding the heater (100% solar).
-    - / --- / OFF: output is stopped or not powered (0 W).
+    H/P: allocate measured global EDF import proportionally to forced outputs.
+    The remaining heater power can be supplied by battery discharge, capped at
+    the total remaining heater load. Any final remainder is attributed to
+    direct solar. Battery attribution is an estimate because the battery
+    sensor measures the whole installation, not the heater circuits alone.
     """
     led_entities = {
         1: _source(hass, entry_id, CONF_LED_1),
@@ -102,8 +114,6 @@ def _split_heater_power(hass, entry_id):
         measured_power = max(0.0, _number(hass, output_entity)) if output_entity else 0.0
         powers[channel] = 0.0 if state in stopped_states else measured_power
 
-    # Only forced channels are eligible for the estimated EDF share.
-    # An ON channel remains 100% solar, even if the other channel is forced.
     forced_channels = [
         channel for channel in (1, 2) if states[channel] in forced_states
     ]
@@ -115,23 +125,35 @@ def _split_heater_power(hass, entry_id):
         # ARSUN convention: negative = import from EDF, positive = export.
         grid_import = max(0.0, -_number(hass, grid_entity)) if grid_entity else 0.0
 
-    # The EDF share cannot exceed the measured power of the forced heaters.
     allocated_grid = min(grid_import, forced_total)
-
-    result = {
-        "s1_solar": 0.0,
-        "s1_grid": 0.0,
-        "s2_solar": 0.0,
-        "s2_grid": 0.0,
-    }
+    grid_shares = {1: 0.0, 2: 0.0}
+    remaining = {}
     for channel in (1, 2):
-        power = powers[channel]
-        grid_share = 0.0
         if channel in forced_channels and forced_total > 0:
-            grid_share = allocated_grid * power / forced_total
+            grid_shares[channel] = allocated_grid * powers[channel] / forced_total
+        remaining[channel] = max(0.0, powers[channel] - grid_shares[channel])
 
-        result[f"s{channel}_grid"] = grid_share
-        result[f"s{channel}_solar"] = max(0.0, power - grid_share)
+    # Battery convention requested for ARSUN: negative = charging,
+    # positive = discharging. Only discharge can be attributed to heater load.
+    battery_entity = _source(hass, entry_id, CONF_BATTERY_SENSOR)
+    battery_discharge = max(0.0, _number(hass, battery_entity)) if battery_entity else 0.0
+    remaining_total = sum(remaining.values())
+    allocated_battery = min(battery_discharge, remaining_total)
+
+    result = {}
+    for channel in (1, 2):
+        battery_share = (
+            allocated_battery * remaining[channel] / remaining_total
+            if remaining_total > 0 else 0.0
+        )
+        result[f"s{channel}_grid"] = grid_shares[channel]
+        # Keep the former solar counter's cumulative history meaningful:
+        # it becomes the total non-grid share (solar + battery).
+        result[f"s{channel}_solar"] = remaining[channel]
+        result[f"s{channel}_battery"] = battery_share
+        result[f"s{channel}_solar_direct"] = max(
+            0.0, remaining[channel] - battery_share
+        )
 
     return result
 
@@ -148,11 +170,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         manufacturer="ARSUN × SOSUNELEC",
         model="Partenariat avec Solaire Domotique — site et chaîne YouTube",
         configuration_url="https://solaire-domotique.fr/ha/github/arsun/",
-        sw_version="2.5.0",
+        sw_version="2.6.0",
     )
     async_add_entities([
         ArsunOriginalPowerSensor(hass, entry, source, device),
         ArsunBatteryPowerSensor(hass, entry, _source(hass, entry.entry_id, CONF_BATTERY_SENSOR), device),
+        ArsunBatteryEnergySensor(hass, entry, _source(hass, entry.entry_id, CONF_BATTERY_SENSOR), "charge", device),
+        ArsunBatteryEnergySensor(hass, entry, _source(hass, entry.entry_id, CONF_BATTERY_SENSOR), "discharge", device),
         ArsunOutputPowerSensor(hass, entry, output1, "1", device),
         ArsunOutputPowerSensor(hass, entry, output2, "2", device),
         ArsunOutputModeSensor(hass, entry, led1, "1", device),
@@ -162,10 +186,14 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         ArsunGaugePowerSensor(hass, entry, source, device),
         ArsunGridEnergySensor(hass, entry, source, "consumption", device),
         ArsunGridEnergySensor(hass, entry, source, "export", device),
-        ArsunHeaterEnergySensor(hass, entry, "s1_solar", "Cumulus sortie 1 solaire", device),
+        ArsunHeaterEnergySensor(hass, entry, "s1_solar", "Cumulus sortie 1 hors réseau (solaire + batterie)", device),
+        ArsunHeaterEnergySensor(hass, entry, "s1_solar_direct", "Cumulus sortie 1 solaire direct", device),
         ArsunHeaterEnergySensor(hass, entry, "s1_grid", "Cumulus sortie 1 réseau", device),
-        ArsunHeaterEnergySensor(hass, entry, "s2_solar", "Cumulus sortie 2 solaire", device),
+        ArsunHeaterEnergySensor(hass, entry, "s2_solar", "Cumulus sortie 2 hors réseau (solaire + batterie)", device),
+        ArsunHeaterEnergySensor(hass, entry, "s2_solar_direct", "Cumulus sortie 2 solaire direct", device),
         ArsunHeaterEnergySensor(hass, entry, "s2_grid", "Cumulus sortie 2 réseau", device),
+        ArsunHeaterEnergySensor(hass, entry, "s1_battery", "Cumulus sortie 1 batterie", device),
+        ArsunHeaterEnergySensor(hass, entry, "s2_battery", "Cumulus sortie 2 batterie", device),
     ])
 
 
@@ -358,15 +386,17 @@ class ArsunGaugePowerSensor(SensorEntity):
         self._attr_native_value = _number(self.hass, self.source)
 
 
-class ArsunGridEnergySensor(RestoreEntity, ArsunGridSplitPowerSensor):
+class ArsunGridEnergySensor(SensorEntity, RestoreEntity):
     """Persistent cumulative EDF energy counter."""
 
+    _attr_has_entity_name = True
     _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
     _attr_device_class = SensorDeviceClass.ENERGY
     _attr_state_class = SensorStateClass.TOTAL_INCREASING
 
     def __init__(self, hass, entry, source, direction, device):
-        super().__init__(hass, entry, source, direction, device)
+        self.hass, self.source, self.direction = hass, source, direction
+        self._attr_device_info = device
         self._attr_unique_id = f"{entry.entry_id}_{direction}_energy"
         self._attr_name = "Énergie consommée EDF" if direction == "consumption" else "Énergie redonnée à EDF"
         self._attr_native_value = 0.0
@@ -434,6 +464,87 @@ class ArsunGridEnergySensor(RestoreEntity, ArsunGridSplitPowerSensor):
         await super().async_will_remove_from_hass()
 
 
+class ArsunBatteryEnergySensor(SensorEntity, RestoreEntity):
+    """Persistent cumulative battery charge or discharge energy."""
+
+    _attr_has_entity_name = True
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_state_class = SensorStateClass.TOTAL_INCREASING
+
+    def __init__(self, hass, entry, source, direction, device):
+        self.hass = hass
+        self.source = source
+        self.direction = direction
+        self._attr_device_info = device
+        self._attr_unique_id = f"{entry.entry_id}_battery_{direction}_energy"
+        self._attr_name = (
+            "Énergie batterie rechargée"
+            if direction == "charge" else "Énergie batterie déchargée"
+        )
+        self._attr_icon = "mdi:battery-arrow-down" if direction == "charge" else "mdi:battery-arrow-up"
+        self._attr_native_value = 0.0
+        self._last_power = None
+        self._last_time = None
+        self._store = _persistent_store(
+            hass, entry.entry_id, f"battery_{direction}", [source]
+        )
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        stored = await self._store.async_load()
+        restored = False
+        if isinstance(stored, dict) and stored.get("value") is not None:
+            try:
+                self._attr_native_value = max(0.0, float(stored["value"]))
+                restored = True
+            except (TypeError, ValueError):
+                pass
+        if not restored:
+            last = await self.async_get_last_state()
+            if last is not None:
+                try:
+                    self._attr_native_value = max(0.0, float(last.state))
+                except (TypeError, ValueError):
+                    pass
+        self._last_power = self._current_power()
+        self._last_time = dt_util.utcnow()
+        self.async_on_remove(
+            async_track_state_change_event(self.hass, [self.source], self._changed)
+            if self.source else (lambda: None)
+        )
+        self.async_write_ha_state()
+
+    def _current_power(self):
+        value = _number(self.hass, self.source)
+        # Negative battery power means charging; positive means discharging.
+        return max(0.0, -value) if self.direction == "charge" else max(0.0, value)
+
+    def _save_value(self):
+        self._store.async_delay_save(
+            lambda: {"value": float(self._attr_native_value or 0.0)}, 5
+        )
+
+    @callback
+    def _changed(self, event):
+        now = dt_util.utcnow()
+        new_power = self._current_power()
+        if self._last_power is not None and self._last_time is not None:
+            elapsed = max(0.0, (now - self._last_time).total_seconds())
+            self._attr_native_value += (
+                (self._last_power + new_power) * 0.5 * elapsed / 3_600_000
+            )
+        self._last_power, self._last_time = new_power, now
+        self._save_value()
+        self.async_write_ha_state()
+
+    async def async_will_remove_from_hass(self):
+        await self._store.async_save(
+            {"value": float(self._attr_native_value or 0.0)}
+        )
+        await super().async_will_remove_from_hass()
+
+
 class ArsunHeaterEnergySensor(SensorEntity, RestoreEntity):
     """Persistent cumulative kWh from one calculated heater solar/grid share."""
 
@@ -476,7 +587,7 @@ class ArsunHeaterEnergySensor(SensorEntity, RestoreEntity):
 
         self._last_power = _split_heater_power(self.hass, self.entry.entry_id)[self.key]
         self._last_time = dt_util.utcnow()
-        dependencies = _dependencies(self.hass, self.entry.entry_id)
+        dependencies = _heater_tracking_dependencies(self.hass, self.entry.entry_id)
         if dependencies:
             self.async_on_remove(
                 async_track_state_change_event(self.hass, dependencies, self._changed)
