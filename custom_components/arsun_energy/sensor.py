@@ -123,7 +123,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
             "Solaire Domotique : développement de l'intégration et partage communautaire."
         ),
         configuration_url="https://solaire-domotique.fr/ha/github/arsun/",
-        sw_version="2.6.2",
+        sw_version="2.6.3",
     )
     async_add_entities([
         ArsunOriginalPowerSensor(hass, entry, source, device),
@@ -136,13 +136,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry, async_add_e
         ArsunOutputModeSensor(hass, entry, led2, "2", device),
         ArsunGridSplitPowerSensor(hass, entry, source, "consumption", device),
         ArsunGridSplitPowerSensor(hass, entry, source, "export", device),
-        ArsunGaugePowerSensor(hass, entry, source, device),
         ArsunGridEnergySensor(hass, entry, source, "consumption", device),
         ArsunGridEnergySensor(hass, entry, source, "export", device),
-        ArsunHeaterEnergySensor(hass, entry, "s1_solar", "Cumulus sortie 1 solaire", device),
-        ArsunHeaterEnergySensor(hass, entry, "s1_grid", "Cumulus sortie 1 réseau", device),
-        ArsunHeaterEnergySensor(hass, entry, "s2_solar", "Cumulus sortie 2 solaire", device),
-        ArsunHeaterEnergySensor(hass, entry, "s2_grid", "Cumulus sortie 2 réseau", device),
+        ArsunHeaterEnergySensor(hass, entry, "s1_solar", "Sortie 1 : Énergie solaire", device),
+        ArsunHeaterEnergySensor(hass, entry, "s1_grid", "Sortie 1 : Énergie réseau", device),
+        ArsunHeaterEnergySensor(hass, entry, "s2_solar", "Sortie 2 : Énergie solaire", device),
+        ArsunHeaterEnergySensor(hass, entry, "s2_grid", "Sortie 2 : Énergie réseau", device),
     ])
 
 
@@ -219,7 +218,7 @@ class ArsunOutputPowerSensor(SensorEntity):
         self.source = source
         self._attr_device_info = device
         self._attr_unique_id = f"{entry.entry_id}_output_{channel}_power"
-        self._attr_name = f"Puissance cumulus sortie {channel}"
+        self._attr_name = f"Sortie {channel} : Puissance instantanée"
         self._attr_native_value = None
 
     async def async_added_to_hass(self):
@@ -305,34 +304,6 @@ class ArsunGridSplitPowerSensor(SensorEntity):
     def _update(self):
         value = _number(self.hass, self.source)
         self._attr_native_value = max(0.0, -value) if self.direction == "consumption" else max(0.0, value)
-
-
-class ArsunGaugePowerSensor(SensorEntity):
-    """Positive = export to EDF; negative = import from EDF."""
-    _attr_has_entity_name = True
-    _attr_name = "Puissance jauge"
-    _attr_native_unit_of_measurement = UnitOfPower.WATT
-    _attr_device_class = SensorDeviceClass.POWER
-    _attr_state_class = SensorStateClass.MEASUREMENT
-
-    def __init__(self, hass, entry, source, device):
-        self.hass, self.source = hass, source
-        self._attr_device_info = device
-        self._attr_unique_id = f"{entry.entry_id}_gauge_power"
-        self._attr_native_value = None
-
-    async def async_added_to_hass(self):
-        self._update()
-        self.async_on_remove(async_track_state_change_event(self.hass, [self.source], self._changed) if self.source else (lambda: None))
-
-    @callback
-    def _changed(self, event):
-        self._update()
-        self.async_write_ha_state()
-
-    def _update(self):
-        # Keep the source sign: positive export, negative EDF consumption.
-        self._attr_native_value = _number(self.hass, self.source)
 
 
 class ArsunGridEnergySensor(SensorEntity, RestoreEntity):
@@ -429,7 +400,7 @@ class ArsunBatteryEnergySensor(SensorEntity, RestoreEntity):
         self._attr_unique_id = f"{entry.entry_id}_battery_{direction}_energy"
         self._attr_name = (
             "Batterie : Cumul Recharge"
-            if direction == "charge" else "Batterie : Cumul Injection Réseau"
+            if direction == "charge" else "Batterie : Cumul décharge batterie"
         )
         self._attr_icon = "mdi:battery-arrow-down" if direction == "charge" else "mdi:battery-arrow-up"
         self._attr_native_value = 0.0
@@ -466,8 +437,8 @@ class ArsunBatteryEnergySensor(SensorEntity, RestoreEntity):
 
     def _current_power(self):
         value = _number(self.hass, self.source)
-        # Negative battery power means charging; positive means discharging.
-        return max(0.0, -value) if self.direction == "charge" else max(0.0, value)
+        # Positive battery power means charging; negative means discharging.
+        return max(0.0, value) if self.direction == "charge" else max(0.0, -value)
 
     def _save_value(self):
         self._store.async_delay_save(
