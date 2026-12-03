@@ -1,3 +1,10 @@
+## 2.6.3
+- Correction du sens de la pince batterie : puissance positive = recharge ; puissance négative = décharge.
+- Renommage du compteur de décharge batterie selon le retour du concepteur ARSUN.
+- Clarification des libellés des puissances instantanées et des compteurs d’énergie des sorties 1 et 2.
+- Suppression du capteur « Puissance jauge », doublon de la puissance réseau ; conservation de « Puissance réseau (origine) » pour diagnostic.
+- Conservation des identifiants uniques des capteurs maintenus et des clés de stockage des compteurs.
+
 ## 2.6.2
 - Mise à jour de la présentation Marketplace : ajout de l’adresse de support et suppression du paragraphe technique sur le chargement des logos.
 - Aucun changement fonctionnel dans l’intégration.
