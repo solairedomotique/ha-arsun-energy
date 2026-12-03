@@ -49,7 +49,7 @@ Ce partenariat associe la conception du routeur ARSUN, l'expertise de SOSUNELEC 
 
 - Dépôt : https://github.com/solairedomotique/ha-arsun-energy
 - Installation : Home Assistant Marketplace (HACS)
-- Version : **2.6.2**
+- Version : **2.6.3**
 
 ## Fonctionnalités
 
@@ -57,7 +57,7 @@ Ce partenariat associe la conception du routeur ARSUN, l'expertise de SOSUNELEC 
 - Séparation de la puissance importée depuis EDF et de la puissance injectée vers EDF.
 - Mesure instantanée des sorties cumulus 1 et 2.
 - Affichage de la puissance instantanée de la batterie ARSUN, avec source configurable.
-- Deux compteurs énergétiques batterie indépendants : « Batterie : Cumul Recharge » et « Batterie : Cumul Injection Réseau » (kWh).
+- Deux compteurs énergétiques batterie indépendants : « Batterie : Cumul Recharge » et « Batterie : Cumul décharge batterie » (kWh).
 - États de fonctionnement lisibles des canaux ARSUN.
 - Détection des modes forcés `H` et `P`.
 - Quatre compteurs énergétiques cumulus indépendants : solaire et réseau pour chaque sortie.
@@ -89,7 +89,7 @@ Les sources configurables sont :
 | État LED canal 1 | Oui | `H`, `P`, `---`, `ON`, `-` ou `OFF` |
 | Puissance sortie 2 | Non | W ou kW |
 | État LED canal 2 | Non | États LED affichés sans interpréter les valeurs inconnues |
-| Puissance batterie | Non | W ou kW, négatif = recharge, positif = décharge |
+| Puissance batterie | Non | W ou kW, positif = recharge, négatif = décharge |
 
 Les noms et préfixes des entités peuvent varier d'une installation à l'autre. C'est pour cela que la version 0.4.0 permet de choisir les entités sources au lieu de dépendre d'un préfixe fixe.
 
@@ -100,7 +100,6 @@ Le capteur réseau ARSUN conserve sa convention d'origine :
 - Valeur **négative** : consommation / soutirage depuis EDF.
 - Valeur **positive** : injection / énergie renvoyée vers EDF.
 
-Le capteur « Puissance jauge » conserve également ce signe : positif = injection EDF, négatif = consommation EDF.
 
 ## États des canaux ARSUN
 
@@ -137,7 +136,7 @@ Répartition :
 
 Les quatre compteurs cumulus restent indépendants de la batterie : sortie 1 solaire, sortie 1 réseau, sortie 2 solaire et sortie 2 réseau. Si l’import EDF dépasse la puissance totale des sorties forcées, toute leur puissance est attribuée au réseau et aucune part solaire ne subsiste.
 
-Les deux compteurs batterie sont calculés séparément à partir du seul capteur de puissance batterie : une valeur négative incrémente « Batterie : Cumul Recharge » ; une valeur positive incrémente « Batterie : Cumul Injection Réseau ». Ces compteurs ne sont jamais répartis entre les sorties cumulus.
+Les deux compteurs batterie sont calculés séparément à partir du seul capteur de puissance batterie : une valeur positive incrémente « Batterie : Cumul Recharge » ; une valeur négative incrémente « Batterie : Cumul décharge batterie ». Ces compteurs ne sont jamais répartis entre les sorties cumulus.
 
 ### Limite de précision
 
@@ -148,16 +147,16 @@ Le capteur injection/soutirage mesure le bilan réseau global de l’installatio
 L'intégration expose notamment :
 
 - Puissance réseau d'origine (W).
-- Puissance batterie instantanée (W) ; négatif = recharge, positif = décharge.
-- Batterie : Cumul Recharge et Batterie : Cumul Injection Réseau (kWh).
+- Puissance batterie instantanée (W) ; positif = recharge, négatif = décharge.
+- Batterie : Cumul Recharge et Batterie : Cumul décharge batterie (kWh).
 - Puissance consommée EDF et puissance redonnée à EDF (W).
-- Puissance jauge bidirectionnelle (W).
-- Puissance cumulus sortie 1 et sortie 2 (W).
+
+- Sortie 1 et Sortie 2 : Puissance instantanée (W).
 - Mode canal 1 et mode canal 2.
 - Marche forcée canal 1 et canal 2.
 - Énergie consommée EDF et énergie redonnée à EDF (kWh).
-- Cumulus sortie 1 solaire et réseau (kWh).
-- Cumulus sortie 2 solaire et réseau (kWh).
+- Sortie 1 : Énergie solaire et Énergie réseau (kWh).
+- Sortie 2 : Énergie solaire et Énergie réseau (kWh).
 
 Les compteurs d'énergie utilisent `device_class: energy`, `state_class: total_increasing` et l'unité `kWh`. Ils restaurent leur valeur après redémarrage. Les compteurs EDF intègrent désormais chaque changement de la source une seule fois.
 
