@@ -1,5 +1,7 @@
 # ARSUN Energy
 
+[![Ouvrir ARSUN Energy dans Home Assistant](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=solairedomotique&repository=ha-arsun-energy&category=integration)
+
 Pour tout support, merci d'envoyer un e-mail à : **[solairedomotique@gmail.com](mailto:solairedomotique@gmail.com)**.
 
 Intégration personnalisée **Home Assistant** pour le routeur ARSUN.
