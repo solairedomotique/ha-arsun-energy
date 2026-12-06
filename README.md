@@ -4,6 +4,14 @@ Pour tout support, merci d'envoyer un e-mail à : **[solairedomotique@gmail.com]
 
 Intégration personnalisée **Home Assistant** pour le routeur ARSUN.
 
+## 🎬 Présentation vidéo
+
+Découvrez l'installation, la configuration et les fonctionnalités de l'intégration ARSUN Energy dans Home Assistant.
+
+[![Voir la présentation vidéo ARSUN Energy](https://img.youtube.com/vi/E_UiEVNcvEo/hqdefault.jpg)](https://www.youtube.com/watch?v=E_UiEVNcvEo)
+
+▶️ **[Regarder la vidéo sur YouTube](https://www.youtube.com/watch?v=E_UiEVNcvEo)**
+
 ## 🤝 Les partenaires du projet
 
 ARSUN Energy est développé dans le cadre d'un partenariat réunissant **Solaire Domotique**, le concepteur du routeur **ARSUN** et la société **SOSUNELEC**.
